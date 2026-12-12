@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="حاسبة سوسو">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon.png">
+<title>حاسبة سوسو</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>حاسبة سوسو</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="حاسبة بالعربي لجرعة الإنسولين السريع. تدخل السكر والكارب ومعامل الكارب ومعامل التصحيح والهدف، وتعرض خطوات الحساب وتنبيهات الهبوط والارتفاع.">
+<style>
+/* عمود واحد: أسئلة ثم النتيجة */
+:root{--bg:#0f1535;--card:#19214a;--fg:#fdeef5;--mute:#c3b3d6;--line:#3b4478;--acc:#ff8fbd;--on:#2a0a1b;--warn:#ffd08a;--warnbg:#3a2c2a;--bad:#ffb0b8;--badbg:#52193a;--f:"Tajawal",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.7 var(--f)}
+main{max-width:30rem;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px;direction:rtl}
+h1{font-size:2rem;font-weight:800;margin:0;color:var(--acc)}
+.locked{border:1px dashed var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:8px}
+.locked .row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.locked label{font-size:.85rem;color:var(--mute);text-align:center}
+.locked input{text-align:center;opacity:.55;background:transparent;border-style:dashed;cursor:not-allowed}
+#carb{border:2px dashed var(--acc);background:transparent;color:var(--acc);font-size:1.8rem;text-align:center}
+p{margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+h2{font-size:1rem;margin:0}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;min-width:0}
+small{color:var(--mute);font-weight:400}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+input,select{font:600 1.2rem var(--f);width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:600;padding:0;margin-bottom:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg label{flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.seg input{width:auto;accent-color:var(--acc)}
+button{font:700 1.1rem var(--f);padding:12px;border:0;border-radius:10px;background:var(--acc);color:var(--on);cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.big{font-size:3rem;font-weight:700;color:var(--acc);line-height:1.2}
+.step{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:8px}
+.step b{white-space:nowrap}
+.alt{background:transparent;color:var(--acc);border:1px solid var(--acc);font-size:1rem;padding:8px}
+fieldset.food{display:flex;flex-direction:column;gap:10px;min-width:0}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item button{flex:none;padding:4px 12px}
+.note{border-radius:8px;padding:10px 12px;background:var(--warnbg);color:var(--warn);font-weight:600}
+.note.bad{background:var(--badbg);color:var(--bad)}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<main>
+<h1>حاسبة سوسو ♡</h1>
+<p><small>للإنسولين السريع، والسكر بوحدة mg/dL. تساعدك بالحساب فقط، والمعتمد هو خطة طبيبك.</small></p>
+<p id="nojs" class="note bad">الحاسبة ما تشتغل في معاينة الملف. افتحيها من رابط الصفحة في المتصفح.</p>
+<form id="f" class="card" novalidate>
+  <div class="locked">
+    <h2>🔒 أرقامك من الطبيب <small>ثابتة، ما تتعدل حالياً</small></h2>
+    <div class="row">
+      <label>معامل الكارب<input id="icr" value="8" disabled></label>
+      <label>معامل التصحيح<input id="isf" value="28" disabled></label>
+      <label>السكر المستهدف<input id="target" value="115" disabled></label>
+    </div>
+  </div>
+  <label>السكر الحالي<input id="bg" inputmode="decimal" autocomplete="off" placeholder="قراءة الجهاز"></label>
+  <fieldset class="food"><legend>احسب الكارب من الأكل </legend>
+    <label>الصنف<select id="food"><option value="">اختاري صنف</option></select></label>
+    <div class="row">
+      <label>وزن حصتك (جرام)<input id="grams" inputmode="decimal" autocomplete="off"></label>
+      <label>كارب لكل 100 جرام<input id="per" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <small>الأرقام تقريبية. إذا عندك ملصق غذائي، اكتبي رقمه بدالها.</small>
+    <button type="button" class="alt" id="add">أضيفي للوجبة</button>
+    <p id="foodErr" class="note bad" hidden></p>
+    <div id="list"></div>
+  </fieldset>
+  <label>مجموع الكارب <small>ينحسب تلقائي من الأكل اللي تضيفينه</small><input id="carb" value="0" readonly tabindex="-1"></label>
+  <fieldset><legend>أخذتي إنسولين سريع خلال آخر 4 ساعات؟</legend>
+    <div class="seg">
+      <label><input type="radio" name="recent" value="no">لا</label>
+      <label><input type="radio" name="recent" value="yes">نعم</label>
+    </div>
+  </fieldset>
+  <label>التقريب للأسفل <small>حسب قلمك</small><select id="stepSize"><option value="0.5">نصف وحدة</option><option value="1">وحدة كاملة</option></select></label>
+  <button type="submit">احسبي الجرعة</button>
+</form>
+<section id="out" class="card" aria-live="polite" hidden></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='insulin-settings', SET=['stepSize'];
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');SET.forEach(k=>{if(s[k])$(k).value=s[k]})}catch(e){}
+function num(v){v=v.trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.');return /^\d+(\.\d+)?$/.test(v)?+v:NaN}
+const fmt=n=>(Math.round(n*100)/100).toString();
+function show(html){$('out').innerHTML=html;$('out').hidden=false;$('out').scrollIntoView({block:'nearest',behavior:'smooth'})}
+const note=(t,bad)=>`<p class="note${bad?' bad':''}">${t}</p>`;
+const row=(a,b)=>`<div class="step"><span>${a}</span><b dir="ltr">${b}</b></div>`;
+const FOODS=[['رز أبيض مطبوخ',28],['خبز صامولي',48],['توست أبيض محمص',54],['خبز مفرود أبيض',56],['معكرونة مطبوخة',31],['بطاطس مسلوقة',20],['بطاطس مقلية مجمدة، بالفرن',27],['شوفان جاف (قبل الطبخ)',68],['كورن فلكس (بدون حليب)',80],['حلا: شوكولاتة بالحليب',59],['حلا: كيك بدون كريمة',53],['دونات سادة مغطاة بالسكر',48],['كوكيز بحبيبات الشوكولاتة',59],['صنف ثاني (من الملصق)','']];
+$('nojs').remove();
+let meal_items=[];
+FOODS.forEach(([n],i)=>$('food').add(new Option(n,i)));
+$('food').addEventListener('change',()=>{const v=$('food').value;$('per').value=v===''?'':FOODS[v][1]});
+function drawList(){
+  $('list').innerHTML=meal_items.map((x,i)=>`<div class="step item"><span>${x.name}، ${fmt(x.g)} جم = <b>${fmt(x.c)}</b> كارب</span><button type="button" class="alt" data-i="${i}">حذف</button></div>`).join('');
+  $('carb').value=meal_items.length?fmt(meal_items.reduce((a,x)=>a+x.c,0)):'0';
+  $('out').hidden=true;
+}
+$('add').addEventListener('click',()=>{
+  const v=$('food').value,g=num($('grams').value),per=num($('per').value);
+  const err=v===''?'اختاري الصنف.':!(g>0&&g<=2000)?'اكتبي وزن الحصة بالجرام.':!(per>=0&&per<=100)?'اكتبي الكارب لكل 100 جرام (بين 0 و100).':'';
+  $('foodErr').textContent=err;$('foodErr').hidden=!err;
+  if(err) return;
+  meal_items.push({name:FOODS[v][0],g,c:g*per/100});
+  $('food').value=$('grams').value=$('per').value='';
+  drawList();
+});
+$('list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i!==undefined){meal_items.splice(+i,1);drawList()}});
+$('f').addEventListener('input',()=>{$('out').hidden=true});
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();
+  const bg=num($('bg').value), carb=$('carb').value.trim()?num($('carb').value):0;
+  if(!(bg>=20&&bg<=700)) return show(note('اكتبي قراءة السكر بوحدة mg/dL، بين 20 و700.',true));
+  if(bg<70) return show(note('هبوط سكر. لا تاخذين إنسولين الحين.',true)+'<p>سوسو، خذي 15 جرام سكر سريع (نصف كوب عصير)، وأعيدي الفحص بعد 15 دقيقة، وكرريها إذا بقي أقل من 70. ونادي أحد يكون معك. للي حولها: إذا فيه إغماء أو تشنج أو ما تقدر تبلع، اتصلوا 997 ولا تعطونها شي بالفم.</p>');
+  if($('grams').value.trim()) return show(note('كتبتي وزن صنف وما ضغطتي «أضيفي للوجبة». أضيفيه أو امسحي الوزن.',true));
+  const icr=num($('icr').value), isf=num($('isf').value), target=num($('target').value), st=+$('stepSize').value;
+  const recent=document.querySelector('[name=recent]:checked');
+  if(!(carb>=0&&carb<=300)) return show(note('الكارب لازم يكون بين 0 و300 جرام.',true));
+  if(!(icr>=2&&icr<=100)) return show(note('راجع معامل الكارب. المقبول هنا بين 2 و100.',true));
+  if(!(isf>=5&&isf<=400)) return show(note('راجع معامل التصحيح. المقبول هنا بين 5 و400.',true));
+  if(!(target>=80&&target<=200)) return show(note('اكتب السكر المستهدف اللي حدده طبيبك (بين 80 و200).',true));
+  if(!recent) return show(note('جاوبي: هل أخذتي إنسولين سريع خلال آخر 4 ساعات؟',true));
+  try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(SET.map(k=>[k,$(k).value]))))}catch(e){}
+  const meal=carb/icr; let corr=(bg-target)/isf;
+  const skipped=recent.value==='yes'&&corr>0; if(skipped) corr=0;
+  const raw=Math.max(0,meal+corr), dose=Math.floor(raw/st+1e-9)*st;
+  let h=`<h2>الجرعة المحسوبة</h2><div class="big">${fmt(dose)} <small>وحدة</small></div>`;
+  h+=row(`الأكل: <bdi dir="ltr">${fmt(carb)} ÷ ${fmt(icr)}</bdi>`,fmt(meal));
+  h+=row(skipped?'التصحيح: ما انضاف بسبب الجرعة القريبة':`التصحيح: <bdi dir="ltr">(${fmt(bg)} − ${fmt(target)}) ÷ ${fmt(isf)}</bdi>`,fmt(corr));
+  h+=row('المجموع قبل التقريب',fmt(raw));
+  if(skipped) h+=note('فيه إنسولين لسا يشتغل بجسمك. التصحيح الإضافي ممكن يسبب هبوط، فاتبعي تعليمات طبيبك.');
+  if(corr<0) h+=note('سكرك تحت الهدف، فانطرح الفرق من جرعة الأكل.');
+  if(bg>250) h+=note('السكر فوق 250: افحصي الكيتونات. إذا متوسطة أو عالية، أو فيه استفراغ أو ألم بطن أو تنفس سريع أو خمول، روحي الطوارئ.',true);
+  if(dose>15) h+=note('الجرعة كبيرة. تأكدي من الأرقام مع أحد قبل ما تاخذينها.',true);
+  if(carb===0) h+=note('ما أضفتي أكل، فهذا تصحيح فقط.');
+  show(h);
+});
+</script>
+</body>
+</html>
